@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIMFleet - Sistem Informasi Manajemen Kendaraan</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- HALAMAN PEMBUKA SIMFLEET -->
+
+<div id="welcomePage">
+  <div class="portal-shell">
+
+    <section class="portal-brand">
+      <div class="portal-logo">
+        <img src="logo-bkn.png" alt="Logo BKN">
+      </div>
+
+      <div class="portal-eyebrow">BADAN KEPEGAWAIAN NEGARA</div>
+
+      <h1>TIM<br><span>KENDARAAN</span></h1>
+
+      <div class="portal-accent"></div>
+
+      <p class="portal-tagline">
+        Driven by Service,<br>
+        Powered by Integrity
+      </p>
+
+      <p class="portal-description">
+        Layanan pengelolaan dan peminjaman kendaraan
+        operasional Pusat Pengembangan Sumber Daya Manusia BKN.
+      </p>
+
+      <div class="portal-footer">
+        PUSAT PENGEMBANGAN SUMBER DAYA MANUSIA BKN
+      </div>
+    </section>
+
+    <section class="portal-actions">
+      <div class="portal-heading">
+        <span>SELAMAT DATANG</span>
+        <h2>Akses Layanan</h2>
+        <p>Silakan pilih layanan yang ingin Anda gunakan.</p>
+      </div>
+
+      <button class="portal-card" onclick="openBorrowerPage()">
+        <div class="portal-icon borrower-icon">↗</div>
+        <div class="portal-card-text">
+          <strong>Form Peminjam</strong>
+          <span>Ajukan peminjaman kendaraan operasional.</span>
+        </div>
+        <div class="portal-arrow">→</div>
+      </button>
+
+      <button class="portal-card" onclick="openAdminPage()">
+        <div class="portal-icon admin-icon">⚙</div>
+        <div class="portal-card-text">
+          <strong>Admin</strong>
+          <span>Masuk ke dashboard pengelolaan kendaraan.</span>
+        </div>
+        <div class="portal-arrow">→</div>
+      </button>
+
+      <div class="portal-note">
+        <span class="portal-status"></span>
+        Layanan Digital TIM KENDARAAN
+      </div>
+    </section>
+
+  </div>
+</div>
+
+
+
+<header>
+ <div style="display:flex;align-items:center;gap:15px">
+  <img src="logo-bkn.png"
+       alt="Logo BKN"
+       style="width:55px;height:55px;object-fit:contain">
+
+  <div>
+   <h2>TIM KENDARAAN</h2>
+   <small>Driven by Service, Powered by Integrity</small>
+  </div>
+ </div>
+
+</header>
+
+<div id="adminLogoutBar" style="display:none;justify-content:flex-end;padding:10px 20px;background:#F3F5F6;">
+  <button onclick="logoutAdmin()" style="
+    background:#E41458;
+    color:white;
+    border:none;
+    padding:9px 20px;
+    border-radius:6px;
+    font-weight:bold;
+    cursor:pointer;
+  ">
+    LOGOUT
+  </button>
+</div>
+
+<div class="layout">
+<aside>
+ <button class="active" onclick="dashboard()">▦ Dashboard</button>
+ <button onclick="renderVehicles()">🚗 Data Kendaraan</button>
+ <button onclick="renderPIC()">🚘 Data Driver</button>
+ <button onclick="placeholder('Unit Kerja')">🏢 Unit Kerja</button>
+ <button onclick="placeholder('Peminjaman')">🔑 Peminjaman</button>
+ <button onclick="placeholder('Pemeliharaan')">🛠 Pemeliharaan</button>
+ <button onclick="placeholder('BBM & TOL')">⛽ BBM & TOL</button>
+ <button onclick="renderTaxPage()">📄 Pajak & STNK</button>
+ <button onclick="placeholder('Laporan')">📊 Laporan</button>
+ <button onclick="renderSettings()">⚙ Pengaturan</button>
+</aside>
+<main id="main"></main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script src="script.js"></script>
+</body>
+</html>
