@@ -20,7 +20,164 @@ const supabaseClient = window.supabase.createClient(
     }
   }
 );
+// ==========================================
+// SUPABASE - DATA KENDARAAN
+// ==========================================
 
+const VEHICLE_UNIT_ID = "1aa72ab3-de8e-40a9-b575-85860f85f111";
+
+function vehicleToSupabase(v) {
+  return {
+    id: v.id,
+    unit_id: VEHICLE_UNIT_ID,
+    legacy_id: String(v.id),
+
+    plate: v.plate,
+    type: v.type || null,
+    brand: v.brand || null,
+    model: v.model || null,
+    year: v.year || null,
+    color: v.color || null,
+    chassis: v.chassis || null,
+    engine: v.engine || null,
+    cylinder: v.cylinder || null,
+    fuel: v.fuel || null,
+    bpkb_number: v.bpkbNumber || null,
+    condition: v.condition || null,
+    notes: v.notes || null,
+
+    tax_annual: v.taxAnnual || null,
+    annual_status: v.annualStatus || null,
+    annual_payment_date: v.annualPaymentDate || null,
+    annual_cost: Number(v.annualCost) || 0,
+
+    tax_five_year: v.taxFiveYear || null,
+    five_year_status: v.fiveYearStatus || null,
+    five_year_completion_date: v.fiveYearCompletionDate || null,
+    five_year_cost: Number(v.fiveYearCost) || 0,
+
+    extra_data: {
+      unit: v.unit || "Unit Induk Driver"
+    },
+    is_active: true
+  };
+}
+async function saveVehicleToSupabase(v) {
+  const fields = ["photo", "stnk", "bpkb", "annualReceipt", "stnkLatest"];
+  const paths = {};
+
+  for (const key of fields) {
+    const file = v[key];
+
+    if (file?.data) {
+      paths[key] = await uploadVehicleDocument(file, v.id, key);
+    } else {
+      paths[key] = file || null;
+    }
+  }
+
+  const data = vehicleToSupabase(v);
+
+  data.photo_path = paths.photo?.path || null;
+  data.stnk_path = paths.stnk?.path || null;
+  data.bpkb_path = paths.bpkb?.path || null;
+  data.annual_receipt_path = paths.annualReceipt?.path || null;
+  data.stnk_latest_path = paths.stnkLatest?.path || null;
+
+  data.extra_data = {
+    ...data.extra_data,
+    photo: paths.photo,
+    stnk: paths.stnk,
+    bpkb: paths.bpkb,
+    annualReceipt: paths.annualReceipt,
+    stnkLatest: paths.stnkLatest
+  };
+
+  const { error } = await supabaseClient
+    .from("vehicles")
+    .upsert(data, { onConflict: "id" });
+
+  if (error) throw new Error(error.message);
+
+  return true;
+}
+async function loadVehiclesFromSupabase() {
+  const { data, error } = await supabaseClient
+    .from("vehicles")
+    .select("*")
+    .eq("is_active", true)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    throw new Error("Gagal mengambil data kendaraan: " + error.message);
+  }
+
+  vehicles = data.map(row => ({
+    id: row.id,
+    plate: row.plate,
+    type: row.type,
+    brand: row.brand,
+    model: row.model,
+    year: row.year,
+    color: row.color,
+    chassis: row.chassis,
+    engine: row.engine,
+    cylinder: row.cylinder,
+    fuel: row.fuel,
+    bpkbNumber: row.bpkb_number,
+    unit: row.extra_data?.unit || "Unit Induk Driver",
+    condition: row.condition,
+    notes: row.notes,
+    taxAnnual: row.tax_annual,
+    annualStatus: row.annual_status,
+    annualPaymentDate: row.annual_payment_date,
+    annualCost: row.annual_cost,
+    taxFiveYear: row.tax_five_year,
+    fiveYearStatus: row.five_year_status,
+    fiveYearCompletionDate: row.five_year_completion_date,
+    fiveYearCost: row.five_year_cost,
+    photo: row.extra_data?.photo || null,
+    stnk: row.extra_data?.stnk || null,
+    bpkb: row.extra_data?.bpkb || null,
+    annualReceipt: row.extra_data?.annualReceipt || null,
+    stnkLatest: row.extra_data?.stnkLatest || null
+  }));
+
+  return vehicles;
+}
+async function syncVehiclesFromSupabase() {
+  try {
+    await loadVehiclesFromSupabase();
+    renderVehicles();
+  } catch (err) {
+    console.error(err);
+    alert(err.message);
+  }
+}
+async function uploadVehicleDocument(file, vehicleId, key) {
+  if (!file) return null;
+
+  const blob = await fetch(file.data).then(r => r.blob());
+  const extension = file.name.split(".").pop();
+  const path = `${vehicleId}/${key}-${crypto.randomUUID()}.${extension}`;
+
+  const { error } = await supabaseClient.storage
+    .from("vehicle-documents")
+    .upload(path, blob, {
+      contentType: file.type,
+      upsert: true
+    });
+
+  if (error) {
+    throw new Error("Gagal mengunggah " + file.name + ": " + error.message);
+  }
+
+  return {
+    name: file.name,
+    type: file.type,
+    path
+  };
+}
 
 function openBorrowerPage(){
     document.getElementById("welcomePage").style.display = "flex";
@@ -244,6 +401,13 @@ async function loginAdmin(){
 
   document.querySelector("header").style.display = "block";
   document.querySelector(".layout").style.display = "flex";
+
+  try {
+    await loadVehiclesFromSupabase();
+  } catch (err) {
+    alert("Gagal memuat kendaraan: " + err.message);
+    return;
+  }
 
   dashboard();
 }
@@ -1712,7 +1876,7 @@ async function saveVehicle(e){
   const v={
    ...old,
 
-   id:id||String(Date.now()),
+   id:id||crypto.randomUUID(),
    plate,
 
    type:document.getElementById("type").value,
@@ -1749,16 +1913,11 @@ async function saveVehicle(e){
    bpkb
   };
 
-  const previous=vehicles;
+  await saveVehicleToSupabase(v);
 
-  vehicles=id
-   ?vehicles.map(x=>x.id===id?v:x)
-   :[...vehicles,v];
-
-  if(!saveData()){
-   vehicles=previous;
-   return;
-  }
+vehicles=id
+ ?vehicles.map(x=>x.id===id?v:x)
+ :[...vehicles,v];
 
   alert("Data kendaraan berhasil disimpan.");
   detail(v.id);
