@@ -62,45 +62,72 @@ function vehicleToSupabase(v) {
     is_active: true
   };
 }
-async function saveVehicleToSupabase(v) {
-  const fields = ["photo", "stnk", "bpkb", "annualReceipt", "stnkLatest"];
-  const paths = {};
 
-  for (const key of fields) {
-    const file = v[key];
 
-    if (file?.data) {
-      paths[key] = await uploadVehicleDocument(file, v.id, key);
-    } else {
-      paths[key] = file || null;
-    }
+async function saveVehicleToSupabase(v){
+ const fields=["photo","stnk","bpkb","annualReceipt","stnkLatest"];
+ const paths={};
+ const old=vehicles.find(x=>x.id===v.id)||{};
+
+ // Simpan referensi file lama.
+ const oldPaths=fields
+  .map(key=>old[key]?.path)
+  .filter(Boolean);
+
+ // Unggah file baru atau pertahankan file lama.
+ for(const key of fields){
+  const file=v[key];
+
+  if(file?.data){
+   paths[key]=await uploadVehicleDocument(file,v.id,key);
+  }else{
+   paths[key]=file||null;
   }
+ }
 
-  const data = vehicleToSupabase(v);
+ const data=vehicleToSupabase(v);
 
-  data.photo_path = paths.photo?.path || null;
-  data.stnk_path = paths.stnk?.path || null;
-  data.bpkb_path = paths.bpkb?.path || null;
-  data.annual_receipt_path = paths.annualReceipt?.path || null;
-  data.stnk_latest_path = paths.stnkLatest?.path || null;
+ data.photo_path=paths.photo?.path||null;
+ data.stnk_path=paths.stnk?.path||null;
+ data.bpkb_path=paths.bpkb?.path||null;
+ data.annual_receipt_path=paths.annualReceipt?.path||null;
+ data.stnk_latest_path=paths.stnkLatest?.path||null;
 
-  data.extra_data = {
-    ...data.extra_data,
-    photo: paths.photo,
-    stnk: paths.stnk,
-    bpkb: paths.bpkb,
-    annualReceipt: paths.annualReceipt,
-    stnkLatest: paths.stnkLatest
-  };
+ data.extra_data={
+  ...data.extra_data,
+  photo:paths.photo,
+  stnk:paths.stnk,
+  bpkb:paths.bpkb,
+  annualReceipt:paths.annualReceipt,
+  stnkLatest:paths.stnkLatest
+ };
 
-  const { error } = await supabaseClient
-    .from("vehicles")
-    .upsert(data, { onConflict: "id" });
+ const {error}=await supabaseClient
+  .from("vehicles")
+  .upsert(data,{onConflict:"id"});
 
-  if (error) throw new Error(error.message);
+ if(error)throw new Error(error.message);
 
-  return true;
+ // Hapus file lama hanya setelah database berhasil diperbarui.
+ const newPaths=fields
+  .map(key=>paths[key]?.path)
+  .filter(Boolean);
+
+ const removePaths=oldPaths.filter(path=>!newPaths.includes(path));
+
+ if(removePaths.length){
+  const {error:removeError}=await supabaseClient.storage
+   .from("vehicle-documents")
+   .remove(removePaths);
+
+  if(removeError){
+   console.error("File lama belum berhasil dibersihkan:",removeError);
+  }
+ }
+
+ return true;
 }
+
 async function loadVehiclesFromSupabase() {
   const { data, error } = await supabaseClient
     .from("vehicles")
@@ -144,8 +171,8 @@ async function loadVehiclesFromSupabase() {
     .getPublicUrl(row.photo_path).data.publicUrl
 } : null,
     stnk: row.extra_data?.stnk || null,
-    bpkb: row.extra_data?.bpkb || null,
-    annualReceipt: row.extra_data?.annualReceipt || null,
+bpkb: row.extra_data?.bpkb || null,
+annualReceipt: row.extra_data?.annualReceipt || null,
     stnkLatest: row.extra_data?.stnkLatest || null
   }));
 
@@ -1730,10 +1757,30 @@ function filterList(){
 function field(label,id,value="",type="text",required=false){
  return `<label class="field">${label}<input id="${id}" type="${type}" value="${esc(value)}" ${required?"required":""}></label>`;
 }
+function markVehicleFileDelete(key){
+ const input=document.getElementById("delete_"+key);
+ if(!input)return;
+
+ input.value="1";
+
+ const status=document.getElementById("status_"+key);
+ if(status)status.textContent="File akan dihapus setelah disimpan.";
+}
 
 
 function vehicleForm(id){
  const v=id?vehicles.find(x=>x.id===id)||{}:{};
+
+ function fileControl(key,label,file){
+  return `
+   <label class="field">${label}
+    <input id="${key}" type="file" accept="${key==="photo"?"image/*":"application/pdf,image/*"}">
+    <small class="muted">${file?"File tersedia: "+esc(file.name):"Belum ada file."}</small>
+    <input type="hidden" id="delete_${key}" value="">
+    <span id="status_${key}" class="muted"></span>
+    ${file?`<button class="danger" type="button" onclick="markVehicleFileDelete('${key}')">Hapus ${label}</button>`:""}
+   </label>`;
+ }
 
  document.getElementById("main").innerHTML=`
  <h1>${id?"Edit":"Tambah"} Kendaraan</h1>
@@ -1747,7 +1794,7 @@ function vehicleForm(id){
  <label class="field">Jenis Kendaraan
  <input id="type" list="types" value="${esc(v.type||"")}" required placeholder="Pilih atau ketik jenis kendaraan">
  <datalist id="types">
- <option>Mobil Penumpang</option><option>SUV</option><option>Minibus</option><option>Van</option><option>Bus</option><option>Sepeda Motor</option><option>Ambulans</option><option>Truk</option><option>Kendaraan Khusus</option><option>Kendaraan Operasional Lainnya</option>
+ <option>Mobil Penumpang</option><option>SUV</option><option>Minibus</option><option>Van</option><option>Bus</option><option>Sepeda Motor</option><option>Ambulans</option><option>Truk</option><option>Kendaraan Khusus Lainnya</option><option>Kendaraan Operasional Lainnya</option>
  </datalist></label>
 
  ${field("Merek","brand",v.brand)}
@@ -1772,67 +1819,42 @@ function vehicleForm(id){
 
  <h3 class="section-title">Pajak Tahunan</h3>
  <div class="form-grid">
-
  ${field("Jatuh Tempo Pajak Tahunan","taxAnnual",v.taxAnnual,"date")}
-
  <label class="field">Status Pajak Tahunan
  <select id="annualStatus">
  ${["Belum Dibayar","Sudah Dibayar"].map(x=>`<option ${v.annualStatus===x?"selected":""}>${x}</option>`).join("")}
- </select>
- </label>
-
+ </select></label>
  ${field("Tanggal Pembayaran","annualPaymentDate",v.annualPaymentDate,"date")}
-
  ${field("Biaya Pajak Tahunan (Rp)","annualCost",v.annualCost,"number")}
-
  <label class="field">Bukti Pembayaran Pajak
  <input id="annualReceipt" type="file" accept="application/pdf,image/*">
  <small class="muted">PDF atau foto, maksimal 5 MB.</small>
  </label>
-
  </div>
 
  <h3 class="section-title">Pajak 5 Tahunan</h3>
  <div class="form-grid">
-
  ${field("Jatuh Tempo Pajak 5 Tahunan","taxFiveYear",v.taxFiveYear,"date")}
-
  <label class="field">Status Pajak 5 Tahunan
  <select id="fiveYearStatus">
  ${["Belum Diproses","Sudah Diperpanjang"].map(x=>`<option ${v.fiveYearStatus===x?"selected":""}>${x}</option>`).join("")}
- </select>
- </label>
-
+ </select></label>
  ${field("Tanggal Penyelesaian","fiveYearCompletionDate",v.fiveYearCompletionDate,"date")}
-
  ${field("Biaya Pajak 5 Tahunan (Rp)","fiveYearCost",v.fiveYearCost,"number")}
-
  <label class="field">Upload STNK Terbaru
  <input id="stnkLatest" type="file" accept="application/pdf,image/*">
  <small class="muted">PDF atau foto, maksimal 5 MB.</small>
  </label>
-
  </div>
 
  <h3 class="section-title">Foto & Dokumen Kendaraan</h3>
  <div class="form-grid">
-
- <label class="field">Foto Kendaraan — Portrait 3:4
- <input id="photo" type="file" accept="image/*">
- <small class="muted">Disarankan foto tampak depan.</small>
- </label>
-
- <label class="field">Dokumen STNK
- <input id="stnk" type="file" accept="application/pdf,image/*">
- </label>
-
- <label class="field">Dokumen BPKB
- <input id="bpkb" type="file" accept="application/pdf,image/*">
- </label>
-
+ ${fileControl("photo","Foto Kendaraan",v.photo)}
+ ${fileControl("stnk","Dokumen STNK",v.stnk)}
+ ${fileControl("bpkb","Dokumen BPKB",v.bpkb)}
  </div>
 
- <p class="muted">File kosong berarti dokumen lama tetap digunakan. Maksimal 5 MB per file.</p>
+ <p class="muted">File kosong berarti file lama tetap digunakan, kecuali tombol Hapus dipilih. Maksimal 5 MB per file.</p>
 
  <button class="primary" type="submit">Simpan Data</button>
  <button class="secondary" type="button" onclick="renderVehicles()">Batal</button>
@@ -1862,7 +1884,6 @@ async function saveVehicle(e){
  const old=vehicles.find(x=>x.id===id)||{};
 
  try{
-
   const plate=document.getElementById("plate").value.trim().toUpperCase();
 
   if(vehicles.some(v=>v.plate===plate&&v.id!==id)){
@@ -1870,21 +1891,22 @@ async function saveVehicle(e){
    return;
   }
 
-  // Dokumen kendaraan
-  const photo=await readFile(document.getElementById("photo").files[0])||old.photo||null;
-  const stnk=await readFile(document.getElementById("stnk").files[0])||old.stnk||null;
-  const bpkb=await readFile(document.getElementById("bpkb").files[0])||old.bpkb||null;
+  const getVehicleFile=async key=>{
+   if(document.getElementById("delete_"+key).value==="1")return null;
+   return await readFile(document.getElementById(key).files[0])||old[key]||null;
+  };
 
-  // Dokumen pajak
+  const photo=await getVehicleFile("photo");
+  const stnk=await getVehicleFile("stnk");
+  const bpkb=await getVehicleFile("bpkb");
+
   const annualReceipt=await readFile(document.getElementById("annualReceipt").files[0])||old.annualReceipt||null;
   const stnkLatest=await readFile(document.getElementById("stnkLatest").files[0])||old.stnkLatest||null;
 
   const v={
    ...old,
-
    id:id||crypto.randomUUID(),
    plate,
-
    type:document.getElementById("type").value,
    brand:document.getElementById("brand").value,
    model:document.getElementById("model").value,
@@ -1899,21 +1921,18 @@ async function saveVehicle(e){
    condition:document.getElementById("condition").value,
    notes:document.getElementById("notes").value,
 
-   // Pajak tahunan
    taxAnnual:document.getElementById("taxAnnual").value,
    annualStatus:document.getElementById("annualStatus").value,
    annualPaymentDate:document.getElementById("annualPaymentDate").value,
    annualCost:Number(document.getElementById("annualCost").value)||0,
    annualReceipt,
 
-   // Pajak lima tahunan
    taxFiveYear:document.getElementById("taxFiveYear").value,
    fiveYearStatus:document.getElementById("fiveYearStatus").value,
    fiveYearCompletionDate:document.getElementById("fiveYearCompletionDate").value,
    fiveYearCost:Number(document.getElementById("fiveYearCost").value)||0,
    stnkLatest,
 
-   // Dokumen kendaraan
    photo,
    stnk,
    bpkb
@@ -1921,15 +1940,16 @@ async function saveVehicle(e){
 
   await saveVehicleToSupabase(v);
 
-vehicles=id
- ?vehicles.map(x=>x.id===id?v:x)
- :[...vehicles,v];
+  vehicles=id
+   ?vehicles.map(x=>x.id===id?v:x)
+   :[...vehicles,v];
 
   alert("Data kendaraan berhasil disimpan.");
   detail(v.id);
 
  }catch(err){
-  alert(err.message);
+  console.error(err);
+  alert("Gagal menyimpan data kendaraan: "+err.message);
  }
 }
 
