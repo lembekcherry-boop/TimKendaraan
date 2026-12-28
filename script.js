@@ -136,7 +136,13 @@ async function loadVehiclesFromSupabase() {
     fiveYearStatus: row.five_year_status,
     fiveYearCompletionDate: row.five_year_completion_date,
     fiveYearCost: row.five_year_cost,
-    photo: row.extra_data?.photo || null,
+    photo: row.photo_path ? {
+  name: "Foto Kendaraan",
+  path: row.photo_path,
+  url: supabaseClient.storage
+    .from("vehicle-documents")
+    .getPublicUrl(row.photo_path).data.publicUrl
+} : null,
     stnk: row.extra_data?.stnk || null,
     bpkb: row.extra_data?.bpkb || null,
     annualReceipt: row.extra_data?.annualReceipt || null,
