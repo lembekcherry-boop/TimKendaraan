@@ -1955,7 +1955,7 @@ function detail(id){
  </div>
  <h1>Detail Kendaraan</h1>
  <div class="panel detail-grid">
- <div>${v.photo?`<img class="vehicle-photo" src="${v.photo.data}" alt="Foto kendaraan">`:`<div class="photo-placeholder">Belum ada foto kendaraan</div>`}
+ <div>${v.photo?`<img class="vehicle-photo" src="${v.photo.url || v.photo.data}" alt="Foto kendaraan">`:`<div class="photo-placeholder">Belum ada foto kendaraan</div>`}
  <p><strong>${esc(v.plate)}</strong></p></div>
  <div><h2>Identitas Kendaraan</h2><div class="info-grid">
  ${info.map(([k,val])=>`<div class="info"><small>${k}</small><strong>${esc(val||"-")}</strong></div>`).join("")}
