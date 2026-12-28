@@ -2227,25 +2227,51 @@ async function downloadVehicleZIP(id){
   alert("Download ZIP gagal: "+e.message);
  }
 }
-
-
-function removeVehicle(id){
+async function removeVehicle(id){
  const v=vehicles.find(x=>x.id===id);
  if(!v||!confirm("Hapus data kendaraan "+v.plate+"?"))return;
- const previousVehicles=vehicles,previousPics=JSON.stringify(pics);
- vehicles=vehicles.filter(x=>x.id!==id);
- // Lepaskan kendaraan dari PIC, tetapi riwayat tetap disimpan
- pics=pics.map(p=>{
-  if(!(p.vehicles||[]).includes(id))return p;
-  return {
-   ...p,
-   vehicles:p.vehicles.filter(x=>x!==id),
-   history:[...(p.history||[]),{vehicleId:id,plate:v.plate,action:"Kendaraan dihapus dari data",date:new Date().toISOString()}]
-  };
- });
- if(!saveData()){vehicles=previousVehicles;pics=JSON.parse(previousPics);return;}
- savePICData();
- renderVehicles();
+
+ try{
+  const {error}=await supabaseClient
+   .from("vehicles")
+   .delete()
+   .eq("id",id);
+
+  if(error)throw error;
+
+  const previousVehicles=vehicles;
+  const previousPics=JSON.stringify(pics);
+
+  vehicles=vehicles.filter(x=>x.id!==id);
+
+  pics=pics.map(p=>{
+   if(!(p.vehicles||[]).includes(id))return p;
+   return {
+    ...p,
+    vehicles:p.vehicles.filter(x=>x!==id),
+    history:[...(p.history||[]),{
+     vehicleId:id,
+     plate:v.plate,
+     action:"Kendaraan dihapus dari data",
+     date:new Date().toISOString()
+    }]
+   };
+  });
+
+  if(!saveData()){
+   vehicles=previousVehicles;
+   pics=JSON.parse(previousPics);
+   return;
+  }
+
+  savePICData();
+  renderVehicles();
+
+  alert("Data kendaraan berhasil dihapus dari database.");
+ }catch(err){
+  console.error(err);
+  alert("Gagal menghapus kendaraan: "+err.message);
+ }
 }
 
 // =====================
