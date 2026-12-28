@@ -2003,19 +2003,67 @@ function viewDoc(id,key){
  else w.document.write(`<img src="${f.data}" style="max-width:100%;height:auto">`);
 }
 
-function downloadDoc(id,key){
- const v=vehicles.find(x=>x.id===id),f=v?.[key];
+
+async function downloadDoc(id,key){
+ const v=vehicles.find(x=>x.id===id);
+ const f=v?.[key];
+
  if(!f)return;
- if(f.type==="application/pdf"){
-  const a=document.createElement("a");a.href=f.data;a.download=f.name;a.click();return;
+
+ try{
+  let blob;
+
+  if(f.path){
+   const {data,error}=await supabaseClient.storage
+    .from("vehicle-documents")
+    .download(f.path);
+
+   if(error)throw error;
+   blob=data;
+  }else if(f.data){
+   const response=await fetch(f.data);
+   if(!response.ok)throw new Error("File tidak dapat dibaca.");
+   blob=await response.blob();
+  }else{
+   throw new Error("Lokasi file tidak ditemukan.");
+  }
+
+  if(f.type==="application/pdf"){
+   const url=URL.createObjectURL(blob);
+   const a=document.createElement("a");
+   a.href=url;
+   a.download=f.name||key+"-"+v.plate+".pdf";
+   document.body.appendChild(a);
+   a.click();
+   a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),1000);
+   return;
+  }
+
+  if(!window.jspdf){
+   throw new Error("Fitur PDF memerlukan koneksi internet.");
+  }
+
+  const reader=new FileReader();
+
+  reader.onload=function(){
+   const {jsPDF}=window.jspdf;
+   const doc=new jsPDF();
+   const format=f.type?.includes("png")?"PNG":"JPEG";
+
+   doc.text(key.toUpperCase()+" - "+v.plate,15,15);
+   doc.addImage(reader.result,format,15,25,180,240,"","FAST");
+   doc.save(key+"-"+v.plate+".pdf");
+  };
+
+  reader.readAsDataURL(blob);
+
+ }catch(err){
+  console.error("Gagal mengunduh dokumen:",err);
+  alert("Gagal mengunduh dokumen: "+err.message);
  }
- if(!window.jspdf){alert("Fitur PDF memerlukan koneksi internet.");return;}
- const {jsPDF}=window.jspdf,doc=new jsPDF();
- const format=f.type.includes("png")?"PNG":"JPEG";
- doc.text(key.toUpperCase()+" - "+v.plate,15,15);
- doc.addImage(f.data,format,15,25,180,240,"","FAST");
- doc.save(key+"-"+v.plate+".pdf");
 }
+
 
 function buildVehiclePDF(v){
  if(!window.jspdf)throw new Error("Pustaka PDF belum tersedia. Periksa koneksi internet.");
