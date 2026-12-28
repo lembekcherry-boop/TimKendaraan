@@ -5517,6 +5517,13 @@ async function restoreAdminSession(){
   document.querySelector("header").style.display = "block";
   document.querySelector(".layout").style.display = "flex";
 
+    try {
+    await loadVehiclesFromSupabase();
+  } catch (err) {
+    alert("Gagal memuat kendaraan: " + err.message);
+    return;
+  }
+
   dashboard();
 }
 
