@@ -5511,18 +5511,17 @@ async function restoreAdminSession(){
     return;
   }
 
-  document.getElementById("welcomePage").style.display = "none";
-  document.getElementById("adminLogoutBar").style.display = "flex";
-
-  document.querySelector("header").style.display = "block";
-  document.querySelector(".layout").style.display = "flex";
-
-    try {
+  try {
     await loadVehiclesFromSupabase();
   } catch (err) {
     alert("Gagal memuat kendaraan: " + err.message);
     return;
   }
+
+  document.getElementById("welcomePage").style.display = "none";
+  document.getElementById("adminLogoutBar").style.display = "flex";
+  document.querySelector("header").style.display = "block";
+  document.querySelector(".layout").style.display = "flex";
 
   dashboard();
 }
