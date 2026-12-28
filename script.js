@@ -1994,15 +1994,44 @@ function documentRow(name,file,key,id){
  <div class="doc-actions">${file?`<button class="secondary" onclick="viewDoc('${id}','${key}')">Lihat</button><button class="primary" onclick="downloadDoc('${id}','${key}')">Unduh PDF</button>`:"<span class='muted'>Belum tersedia</span>"}</div></div>`;
 }
 
-function viewDoc(id,key){
- const v=vehicles.find(x=>x.id===id),f=v?.[key];
- if(!f)return;
- const w=window.open();
- if(!w){alert("Izinkan pop-up browser untuk melihat dokumen.");return;}
- if(f.type==="application/pdf")w.location.href=f.data;
- else w.document.write(`<img src="${f.data}" style="max-width:100%;height:auto">`);
-}
 
+async function viewDoc(id,key){
+ const v=vehicles.find(x=>x.id===id);
+ const f=v?.[key];
+
+ if(!f)return;
+
+ const w=window.open("about:blank","_blank");
+
+ if(!w){
+  alert("Izinkan pop-up browser untuk melihat dokumen.");
+  return;
+ }
+
+ try{
+  let url;
+
+  if(f.path){
+   const {data,error}=await supabaseClient.storage
+    .from("vehicle-documents")
+    .createSignedUrl(f.path,300);
+
+   if(error)throw error;
+   url=data.signedUrl;
+  }else if(f.data){
+   url=f.data;
+  }else{
+   throw new Error("Lokasi dokumen tidak ditemukan.");
+  }
+
+  w.location.href=url;
+
+ }catch(err){
+  w.close();
+  console.error("Gagal membuka dokumen:",err);
+  alert("Gagal membuka dokumen: "+err.message);
+ }
+}
 
 async function downloadDoc(id,key){
  const v=vehicles.find(x=>x.id===id);
