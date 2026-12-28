@@ -2641,10 +2641,6 @@ function renderTaxPage(){
  `;
 }
 
-
-dashboard();
-
-
 function renderReports(){
  setActive();
 
